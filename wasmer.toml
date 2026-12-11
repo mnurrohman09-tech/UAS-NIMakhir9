@@ -1,0 +1,18 @@
+[package]
+name = "mnurrohman09-hotel-uas-nim9"
+version = "0.1.0"
+description = "Sistem Data Kamar Hotel, Pesanan Kamar, dan Artikel - Laravel 13 UAS (NIM Akhir 9)"
+
+[dependencies]
+"php/php" = "=8.3.4"
+
+[fs]
+"/app/" = "."
+
+[[command]]
+name = "run"
+module = "php/php:php"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["-t", "/app/public", "-S", "0.0.0.0:8080"]
