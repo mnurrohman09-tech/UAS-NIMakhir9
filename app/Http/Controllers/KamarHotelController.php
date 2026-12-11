@@ -7,6 +7,7 @@ use App\Models\KamarHotel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -94,7 +95,7 @@ class KamarHotelController extends Controller
             if (!$gambarUrl) {
                 return back()
                     ->withInput()
-                    ->withErrors(['gambar' => 'Gagal mengunggah gambar ke Supabase Storage.']);
+                    ->withErrors(['gambar' => 'Gagal mengunggah gambar ke Supabase Storage. Periksa koneksi jaringan/DNS server.']);
             }
             $validated['gambar'] = $gambarUrl;
         }
@@ -147,7 +148,7 @@ class KamarHotelController extends Controller
             if (!$gambarUrl) {
                 return back()
                     ->withInput()
-                    ->withErrors(['gambar' => 'Gagal mengunggah gambar baru ke Supabase Storage.']);
+                    ->withErrors(['gambar' => 'Gagal mengunggah gambar baru ke Supabase Storage. Periksa koneksi jaringan/DNS server.']);
             }
 
             if ($kamar->gambar) {
@@ -188,8 +189,8 @@ class KamarHotelController extends Controller
 
     private function uploadToSupabase($file, string $folder): ?string
     {
-        $supabaseUrl = rtrim((string) env('SUPABASE_URL'), '/');
-        $supabaseKey = (string) env('SUPABASE_KEY');
+        $supabaseUrl = rtrim(trim((string) env('SUPABASE_URL')), '/');
+        $supabaseKey = trim((string) env('SUPABASE_KEY'));
         $bucket = trim((string) env('SUPABASE_BUCKET'), '/');
 
         if ($supabaseUrl === '' || $supabaseKey === '' || $bucket === '') {
@@ -202,34 +203,58 @@ class KamarHotelController extends Controller
 
         $endpoint = "{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}";
 
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $supabaseKey,
-            'apikey' => $supabaseKey,
-            'x-upsert' => 'true',
-        ])->withBody(file_get_contents($file->getRealPath()), $mimeType)
-          ->post($endpoint);
+        try {
+            $body = file_get_contents($file->getRealPath());
+            if ($body === false) {
+                return null;
+            }
 
-        if (!$response->successful()) {
+            $response = Http::timeout(15)
+                ->withHeaders([
+                    'Authorization' => 'Bearer ' . $supabaseKey,
+                    'apikey' => $supabaseKey,
+                    'x-upsert' => 'true',
+                ])->withBody($body, $mimeType)
+                ->post($endpoint);
+
+            if (!$response->successful()) {
+                Log::warning('Supabase upload kamar gagal', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+                return null;
+            }
+
+            return "{$supabaseUrl}/storage/v1/object/public/{$bucket}/{$objectPath}";
+        } catch (\Throwable $e) {
+            Log::error('Supabase upload kamar exception', [
+                'message' => $e->getMessage(),
+            ]);
             return null;
         }
-
-        return "{$supabaseUrl}/storage/v1/object/public/{$bucket}/{$objectPath}";
     }
 
     private function deleteImage(string $gambar): void
     {
         if (Str::startsWith($gambar, ['http://', 'https://'])) {
-            $supabaseUrl = rtrim((string) env('SUPABASE_URL'), '/');
-            $supabaseKey = (string) env('SUPABASE_KEY');
+            $supabaseUrl = rtrim(trim((string) env('SUPABASE_URL')), '/');
+            $supabaseKey = trim((string) env('SUPABASE_KEY'));
             $bucket = trim((string) env('SUPABASE_BUCKET'), '/');
             $publicPrefix = "{$supabaseUrl}/storage/v1/object/public/{$bucket}/";
 
             if ($supabaseUrl !== '' && $supabaseKey !== '' && $bucket !== '' && Str::startsWith($gambar, $publicPrefix)) {
                 $objectPath = ltrim(Str::after($gambar, $publicPrefix), '/');
-                Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $supabaseKey,
-                    'apikey' => $supabaseKey,
-                ])->delete("{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}");
+                try {
+                    Http::timeout(15)
+                        ->withHeaders([
+                            'Authorization' => 'Bearer ' . $supabaseKey,
+                            'apikey' => $supabaseKey,
+                        ])->delete("{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}");
+                } catch (\Throwable $e) {
+                    Log::warning('Supabase delete kamar exception', [
+                        'message' => $e->getMessage(),
+                    ]);
+                }
             }
             return;
         }
