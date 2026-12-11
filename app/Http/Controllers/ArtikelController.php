@@ -77,13 +77,13 @@ class ArtikelController extends Controller
             $slug = $slugBase . '-' . $counter++;
         }
 
-        $gambarUrl = null;
+        $gambarPath = null;
         if ($request->hasFile('gambar')) {
-            $gambarUrl = $this->uploadToSupabase($request->file('gambar'), 'artikel');
-            if (!$gambarUrl) {
+            $gambarPath = $this->storeImageWithFallback($request->file('gambar'), 'artikel');
+            if (!$gambarPath) {
                 return back()
                     ->withInput()
-                    ->withErrors(['gambar' => 'Gagal mengunggah gambar ke Supabase Storage. Periksa koneksi jaringan/DNS server.']);
+                    ->withErrors(['gambar' => 'Gagal memproses file gambar.']);
             }
         }
 
@@ -91,7 +91,7 @@ class ArtikelController extends Controller
             'judul' => $validated['judul'],
             'slug' => $slug,
             'kategori' => $validated['kategori'],
-            'gambar' => $gambarUrl,
+            'gambar' => $gambarPath,
             'ringkasan' => $validated['ringkasan'],
             'konten' => $validated['konten'],
             'tanggal_terbit' => $validated['tanggal_terbit'],
@@ -119,18 +119,18 @@ class ArtikelController extends Controller
         ]);
 
         if ($request->hasFile('gambar')) {
-            $gambarUrl = $this->uploadToSupabase($request->file('gambar'), 'artikel');
-            if (!$gambarUrl) {
+            $gambarPath = $this->storeImageWithFallback($request->file('gambar'), 'artikel');
+            if (!$gambarPath) {
                 return back()
                     ->withInput()
-                    ->withErrors(['gambar' => 'Gagal mengunggah gambar baru ke Supabase Storage. Periksa koneksi jaringan/DNS server.']);
+                    ->withErrors(['gambar' => 'Gagal memproses file gambar baru.']);
             }
 
             if ($artikel->gambar) {
                 $this->deleteImage($artikel->gambar);
             }
 
-            $validated['gambar'] = $gambarUrl;
+            $validated['gambar'] = $gambarPath;
         } else {
             unset($validated['gambar']);
         }
@@ -152,51 +152,51 @@ class ArtikelController extends Controller
         return redirect()->route('admin.artikel.index')->with('success', 'Artikel berhasil dihapus.');
     }
 
-    private function uploadToSupabase($file, string $folder): ?string
+    private function storeImageWithFallback($file, string $folder): ?string
     {
+        $folderClean = trim($folder, '/');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $fileName = now()->format('Ymd_His') . '_' . Str::random(10) . '.' . $ext;
+        $objectPath = $folderClean . '/' . $fileName;
+
         $supabaseUrl = rtrim(trim((string) env('SUPABASE_URL')), '/');
         $supabaseKey = trim((string) env('SUPABASE_KEY'));
         $bucket = trim((string) env('SUPABASE_BUCKET'), '/');
 
-        if ($supabaseUrl === '' || $supabaseKey === '' || $bucket === '') {
-            return null;
-        }
+        if ($supabaseUrl !== '' && $supabaseKey !== '' && $bucket !== '') {
+            $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+            $endpoint = "{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}";
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $objectPath = trim($folder, '/') . '/' . now()->format('Ymd_His') . '_' . Str::random(10) . '.' . $ext;
-        $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+            try {
+                $body = file_get_contents($file->getRealPath());
+                if ($body !== false) {
+                    $response = Http::timeout(10)
+                        ->withHeaders([
+                            'Authorization' => 'Bearer ' . $supabaseKey,
+                            'apikey' => $supabaseKey,
+                            'x-upsert' => 'true',
+                        ])->withBody($body, $mimeType)
+                        ->post($endpoint);
 
-        $endpoint = "{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}";
-
-        try {
-            $body = file_get_contents($file->getRealPath());
-            if ($body === false) {
-                return null;
-            }
-
-            $response = Http::timeout(15)
-                ->withHeaders([
-                    'Authorization' => 'Bearer ' . $supabaseKey,
-                    'apikey' => $supabaseKey,
-                    'x-upsert' => 'true',
-                ])->withBody($body, $mimeType)
-                ->post($endpoint);
-
-            if (!$response->successful()) {
-                Log::warning('Supabase upload gagal', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
+                    if ($response->successful()) {
+                        return "{$supabaseUrl}/storage/v1/object/public/{$bucket}/{$objectPath}";
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Supabase upload artikel gagal, fallback ke public/uploads', [
+                    'message' => $e->getMessage(),
                 ]);
-                return null;
             }
+        }
 
-            return "{$supabaseUrl}/storage/v1/object/public/{$bucket}/{$objectPath}";
-        } catch (\Throwable $e) {
-            Log::error('Supabase upload exception', [
-                'message' => $e->getMessage(),
-            ]);
+        $targetDir = public_path('uploads/' . $folderClean);
+        if (!is_dir($targetDir) && !@mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
             return null;
         }
+
+        $file->move($targetDir, $fileName);
+
+        return 'uploads/' . $folderClean . '/' . $fileName;
     }
 
     private function deleteImage(string $gambar): void
@@ -210,13 +210,13 @@ class ArtikelController extends Controller
             if ($supabaseUrl !== '' && $supabaseKey !== '' && $bucket !== '' && Str::startsWith($gambar, $publicPrefix)) {
                 $objectPath = ltrim(Str::after($gambar, $publicPrefix), '/');
                 try {
-                    Http::timeout(15)
+                    Http::timeout(10)
                         ->withHeaders([
                             'Authorization' => 'Bearer ' . $supabaseKey,
                             'apikey' => $supabaseKey,
                         ])->delete("{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}");
                 } catch (\Throwable $e) {
-                    Log::warning('Supabase delete exception', [
+                    Log::warning('Supabase delete artikel gagal', [
                         'message' => $e->getMessage(),
                     ]);
                 }
@@ -224,8 +224,15 @@ class ArtikelController extends Controller
             return;
         }
 
-        if (Storage::disk('public')->exists($gambar)) {
-            Storage::disk('public')->delete($gambar);
+        $cleanPath = ltrim($gambar, '/');
+        $publicFile = public_path($cleanPath);
+        if (is_file($publicFile)) {
+            @unlink($publicFile);
+            return;
+        }
+
+        if (Storage::disk('public')->exists($cleanPath)) {
+            Storage::disk('public')->delete($cleanPath);
         }
     }
 }

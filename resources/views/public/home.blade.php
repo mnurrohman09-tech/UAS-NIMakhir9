@@ -526,11 +526,17 @@
             @forelse($kamars as $kamar)
 
                 @php
+                    $imgPath = trim((string) ($kamar->gambar ?? ''));
                     $kamarImgUrl = null;
-                    if (!empty($kamar->gambar)) {
-                        $kamarImgUrl = \Illuminate\Support\Str::startsWith($kamar->gambar, ['http://', 'https://'])
-                            ? $kamar->gambar
-                            : asset('storage/' . ltrim($kamar->gambar, '/'));
+
+                    if ($imgPath !== '') {
+                        if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+                            $kamarImgUrl = $imgPath;
+                        } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+                            $kamarImgUrl = asset(ltrim($imgPath, '/'));
+                        } else {
+                            $kamarImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+                        }
                     }
                 @endphp
 
@@ -661,11 +667,17 @@
             @forelse($artikels as $artikel)
 
                 @php
+                    $imgPath = trim((string) ($artikel->gambar ?? ''));
                     $artikelImgUrl = null;
-                    if (!empty($artikel->gambar)) {
-                        $artikelImgUrl = \Illuminate\Support\Str::startsWith($artikel->gambar, ['http://', 'https://'])
-                            ? $artikel->gambar
-                            : asset('storage/' . ltrim($artikel->gambar, '/'));
+
+                    if ($imgPath !== '') {
+                        if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+                            $artikelImgUrl = $imgPath;
+                        } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+                            $artikelImgUrl = asset(ltrim($imgPath, '/'));
+                        } else {
+                            $artikelImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+                        }
                     }
                 @endphp
 

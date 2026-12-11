@@ -1,4 +1,3 @@
-
 @extends('layouts.public')
 
 @section('title', $artikel->judul . ' - Grand Nusa Hotel')
@@ -195,6 +194,21 @@
     }
 </style>
 
+@php
+    $imgPath = trim((string) ($artikel->gambar ?? ''));
+    $artikelImgUrl = null;
+
+    if ($imgPath !== '') {
+        if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+            $artikelImgUrl = $imgPath;
+        } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+            $artikelImgUrl = asset(ltrim($imgPath, '/'));
+        } else {
+            $artikelImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+        }
+    }
+@endphp
+
 <div class="container detail-artikel-page">
 
     <!-- BREADCRUMB -->
@@ -225,10 +239,10 @@
                 <!-- GAMBAR UTAMA -->
                 <div class="detail-artikel-image-wrapper">
 
-                    @if($artikel->gambar)
+                    @if($artikelImgUrl)
 
                         <img
-                            src="{{ asset('storage/' . $artikel->gambar) }}"
+                            src="{{ $artikelImgUrl }}"
                             class="detail-artikel-image"
                             alt="{{ $artikel->judul }}"
                         >

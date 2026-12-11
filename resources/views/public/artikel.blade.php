@@ -370,11 +370,17 @@
         @forelse($artikels as $artikel)
 
             @php
+                $imgPath = trim((string) ($artikel->gambar ?? ''));
                 $artikelImgUrl = null;
-                if (!empty($artikel->gambar)) {
-                    $artikelImgUrl = \Illuminate\Support\Str::startsWith($artikel->gambar, ['http://', 'https://'])
-                        ? $artikel->gambar
-                        : asset('storage/' . ltrim($artikel->gambar, '/'));
+
+                if ($imgPath !== '') {
+                    if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+                        $artikelImgUrl = $imgPath;
+                    } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+                        $artikelImgUrl = asset(ltrim($imgPath, '/'));
+                    } else {
+                        $artikelImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+                    }
                 }
             @endphp
 
