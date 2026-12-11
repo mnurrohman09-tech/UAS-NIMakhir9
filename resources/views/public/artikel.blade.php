@@ -1,4 +1,3 @@
-
 @extends('layouts.public')
 
 @section('title', 'Artikel - Grand Nusa Hotel')
@@ -370,6 +369,15 @@
 
         @forelse($artikels as $artikel)
 
+            @php
+                $artikelImgUrl = null;
+                if (!empty($artikel->gambar)) {
+                    $artikelImgUrl = \Illuminate\Support\Str::startsWith($artikel->gambar, ['http://', 'https://'])
+                        ? $artikel->gambar
+                        : asset('storage/' . ltrim($artikel->gambar, '/'));
+                }
+            @endphp
+
             <div class="col-lg-4 col-md-6">
 
                 <div class="card artikel-card">
@@ -377,10 +385,10 @@
                     <!-- GAMBAR ARTIKEL -->
                     <div class="artikel-image-wrapper">
 
-                        @if($artikel->gambar)
+                        @if($artikelImgUrl)
 
                             <img
-                                src="{{ asset('storage/' . $artikel->gambar) }}"
+                                src="{{ $artikelImgUrl }}"
                                 class="artikel-image"
                                 alt="{{ $artikel->judul }}"
                             >

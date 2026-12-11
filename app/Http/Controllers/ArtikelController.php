@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Artikel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -75,16 +76,21 @@ class ArtikelController extends Controller
             $slug = $slugBase . '-' . $counter++;
         }
 
-        $gambarPath = null;
+        $gambarUrl = null;
         if ($request->hasFile('gambar')) {
-            $gambarPath = $request->file('gambar')->store('artikel', 'public');
+            $gambarUrl = $this->uploadToSupabase($request->file('gambar'), 'artikel');
+            if (!$gambarUrl) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['gambar' => 'Gagal mengunggah gambar ke Supabase Storage.']);
+            }
         }
 
         Artikel::create([
             'judul' => $validated['judul'],
             'slug' => $slug,
             'kategori' => $validated['kategori'],
-            'gambar' => $gambarPath,
+            'gambar' => $gambarUrl,
             'ringkasan' => $validated['ringkasan'],
             'konten' => $validated['konten'],
             'tanggal_terbit' => $validated['tanggal_terbit'],
@@ -112,10 +118,20 @@ class ArtikelController extends Controller
         ]);
 
         if ($request->hasFile('gambar')) {
-            if ($artikel->gambar && Storage::disk('public')->exists($artikel->gambar)) {
-                Storage::disk('public')->delete($artikel->gambar);
+            $gambarUrl = $this->uploadToSupabase($request->file('gambar'), 'artikel');
+            if (!$gambarUrl) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['gambar' => 'Gagal mengunggah gambar baru ke Supabase Storage.']);
             }
-            $validated['gambar'] = $request->file('gambar')->store('artikel', 'public');
+
+            if ($artikel->gambar) {
+                $this->deleteImage($artikel->gambar);
+            }
+
+            $validated['gambar'] = $gambarUrl;
+        } else {
+            unset($validated['gambar']);
         }
 
         $artikel->update($validated);
@@ -126,12 +142,65 @@ class ArtikelController extends Controller
     // Admin: Hapus Artikel
     public function destroy(Artikel $artikel)
     {
-        if ($artikel->gambar && Storage::disk('public')->exists($artikel->gambar)) {
-            Storage::disk('public')->delete($artikel->gambar);
+        if ($artikel->gambar) {
+            $this->deleteImage($artikel->gambar);
         }
 
         $artikel->delete();
 
         return redirect()->route('admin.artikel.index')->with('success', 'Artikel berhasil dihapus.');
+    }
+
+    private function uploadToSupabase($file, string $folder): ?string
+    {
+        $supabaseUrl = rtrim((string) env('SUPABASE_URL'), '/');
+        $supabaseKey = (string) env('SUPABASE_KEY');
+        $bucket = trim((string) env('SUPABASE_BUCKET'), '/');
+
+        if ($supabaseUrl === '' || $supabaseKey === '' || $bucket === '') {
+            return null;
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $objectPath = trim($folder, '/') . '/' . now()->format('Ymd_His') . '_' . Str::random(10) . '.' . $ext;
+        $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+
+        $endpoint = "{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}";
+
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . $supabaseKey,
+            'apikey' => $supabaseKey,
+            'x-upsert' => 'true',
+        ])->withBody(file_get_contents($file->getRealPath()), $mimeType)
+          ->post($endpoint);
+
+        if (!$response->successful()) {
+            return null;
+        }
+
+        return "{$supabaseUrl}/storage/v1/object/public/{$bucket}/{$objectPath}";
+    }
+
+    private function deleteImage(string $gambar): void
+    {
+        if (Str::startsWith($gambar, ['http://', 'https://'])) {
+            $supabaseUrl = rtrim((string) env('SUPABASE_URL'), '/');
+            $supabaseKey = (string) env('SUPABASE_KEY');
+            $bucket = trim((string) env('SUPABASE_BUCKET'), '/');
+            $publicPrefix = "{$supabaseUrl}/storage/v1/object/public/{$bucket}/";
+
+            if ($supabaseUrl !== '' && $supabaseKey !== '' && $bucket !== '' && Str::startsWith($gambar, $publicPrefix)) {
+                $objectPath = ltrim(Str::after($gambar, $publicPrefix), '/');
+                Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $supabaseKey,
+                    'apikey' => $supabaseKey,
+                ])->delete("{$supabaseUrl}/storage/v1/object/{$bucket}/{$objectPath}");
+            }
+            return;
+        }
+
+        if (Storage::disk('public')->exists($gambar)) {
+            Storage::disk('public')->delete($gambar);
+        }
     }
 }

@@ -1,4 +1,3 @@
-
 @extends('layouts.public')
 
 @section('title', 'Daftar Kamar - Grand Nusa Hotel')
@@ -377,6 +376,13 @@
                         'Perbaikan' => 'status-perbaikan',
                         default => 'status-lain',
                     };
+
+                    $kamarImgUrl = null;
+                    if (!empty($kamar->gambar)) {
+                        $kamarImgUrl = \Illuminate\Support\Str::startsWith($kamar->gambar, ['http://', 'https://'])
+                            ? $kamar->gambar
+                            : asset('storage/' . ltrim($kamar->gambar, '/'));
+                    }
                 @endphp
 
                 <div class="col-md-6 col-lg-4">
@@ -384,9 +390,9 @@
 
                         {{-- GAMBAR KAMAR --}}
                         <div class="room-image-wrap">
-                            @if($kamar->gambar)
+                            @if($kamarImgUrl)
                                 <img
-                                    src="{{ asset('storage/' . $kamar->gambar) }}"
+                                    src="{{ $kamarImgUrl }}"
                                     class="room-image"
                                     alt="{{ $kamar->tipe_kamar }}"
                                 >

@@ -1,4 +1,3 @@
-
 @extends('layouts.public')
 
 @section('title', 'Beranda - Grand Nusa Hotel')
@@ -526,6 +525,15 @@
 
             @forelse($kamars as $kamar)
 
+                @php
+                    $kamarImgUrl = null;
+                    if (!empty($kamar->gambar)) {
+                        $kamarImgUrl = \Illuminate\Support\Str::startsWith($kamar->gambar, ['http://', 'https://'])
+                            ? $kamar->gambar
+                            : asset('storage/' . ltrim($kamar->gambar, '/'));
+                    }
+                @endphp
+
                 <div class="col-lg-4 col-md-6">
 
                     <div class="card room-card">
@@ -533,10 +541,10 @@
                         <!-- GAMBAR KAMAR -->
                         <div class="room-image-wrapper">
 
-                            @if($kamar->gambar)
+                            @if($kamarImgUrl)
 
                                 <img
-                                    src="{{ asset('storage/' . $kamar->gambar) }}"
+                                    src="{{ $kamarImgUrl }}"
                                     class="room-image"
                                     alt="{{ $kamar->tipe_kamar }}"
                                 >
@@ -652,6 +660,15 @@
 
             @forelse($artikels as $artikel)
 
+                @php
+                    $artikelImgUrl = null;
+                    if (!empty($artikel->gambar)) {
+                        $artikelImgUrl = \Illuminate\Support\Str::startsWith($artikel->gambar, ['http://', 'https://'])
+                            ? $artikel->gambar
+                            : asset('storage/' . ltrim($artikel->gambar, '/'));
+                    }
+                @endphp
+
                 <div class="col-lg-6 col-md-6">
 
                     <div class="card home-article-card">
@@ -659,10 +676,10 @@
                         <!-- GAMBAR ARTIKEL -->
                         <div class="article-image-wrapper">
 
-                            @if($artikel->gambar)
+                            @if($artikelImgUrl)
 
                                 <img
-                                    src="{{ asset('storage/' . $artikel->gambar) }}"
+                                    src="{{ $artikelImgUrl }}"
                                     class="article-image"
                                     alt="{{ $artikel->judul }}"
                                 >
