@@ -3,6 +3,21 @@
 @section('title', 'Edit Artikel')
 
 @section('content')
+@php
+    $imgPath = trim((string) ($artikel->gambar ?? ''));
+    $artikelImgUrl = null;
+
+    if ($imgPath !== '') {
+        if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+            $artikelImgUrl = $imgPath;
+        } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+            $artikelImgUrl = asset(ltrim($imgPath, '/'));
+        } else {
+            $artikelImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+        }
+    }
+@endphp
+
 <div class="card shadow-sm border-0">
     <div class="card-header bg-white py-3">
         <h5 class="mb-0 fw-bold">Edit Artikel</h5>
@@ -36,9 +51,9 @@
                 </div>
                 <div class="col-md-8">
                     <label class="form-label">Gambar Artikel</label>
-                    @if($artikel->gambar)
+                    @if($artikelImgUrl)
                         <div class="mb-2">
-                            <img src="{{ asset('storage/' . $artikel->gambar) }}" width="120" class="rounded">
+                            <img src="{{ $artikelImgUrl }}" width="120" class="rounded" alt="{{ $artikel->judul }}">
                         </div>
                     @endif
                     <input type="file" name="gambar" class="form-control" accept="image/*">

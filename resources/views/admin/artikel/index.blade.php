@@ -23,11 +23,25 @@
                 </thead>
                 <tbody>
                     @foreach($artikels as $i => $art)
+                        @php
+                            $imgPath = trim((string) ($art->gambar ?? ''));
+                            $artikelImgUrl = null;
+
+                            if ($imgPath !== '') {
+                                if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+                                    $artikelImgUrl = $imgPath;
+                                } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+                                    $artikelImgUrl = asset(ltrim($imgPath, '/'));
+                                } else {
+                                    $artikelImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+                                }
+                            }
+                        @endphp
                         <tr>
                             <td>{{ $i + 1 }}</td>
                             <td>
-                                @if($art->gambar)
-                                    <img src="{{ asset('storage/' . $art->gambar) }}" width="70" height="45" style="object-fit: cover;" class="rounded">
+                                @if($artikelImgUrl)
+                                    <img src="{{ $artikelImgUrl }}" width="70" height="45" style="object-fit: cover;" class="rounded" alt="{{ $art->judul }}">
                                 @else
                                     <span class="text-muted small">Kosong</span>
                                 @endif

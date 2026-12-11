@@ -29,12 +29,26 @@
                 </thead>
                 <tbody>
                     @foreach($kamars as $index => $kamar)
+                        @php
+                            $imgPath = trim((string) ($kamar->gambar ?? ''));
+                            $kamarImgUrl = null;
+
+                            if ($imgPath !== '') {
+                                if (\Illuminate\Support\Str::startsWith($imgPath, ['http://', 'https://'])) {
+                                    $kamarImgUrl = $imgPath;
+                                } elseif (\Illuminate\Support\Str::startsWith($imgPath, ['uploads/', '/uploads/', 'storage/', '/storage/'])) {
+                                    $kamarImgUrl = asset(ltrim($imgPath, '/'));
+                                } else {
+                                    $kamarImgUrl = asset('storage/' . ltrim($imgPath, '/'));
+                                }
+                            }
+                        @endphp
                         <tr>
                             <td>{{ $index + 1 }}</td>
                             <td><strong>{{ $kamar->id_kamar }}</strong></td>
                             <td>
-                                @if($kamar->gambar)
-                                    <img src="{{ asset('storage/' . $kamar->gambar) }}" alt="{{ $kamar->tipe_kamar }}" width="70" height="50" style="object-fit: cover;" class="rounded">
+                                @if($kamarImgUrl)
+                                    <img src="{{ $kamarImgUrl }}" alt="{{ $kamar->tipe_kamar }}" width="70" height="50" style="object-fit: cover;" class="rounded">
                                 @else
                                     <span class="text-muted small">Kosong</span>
                                 @endif

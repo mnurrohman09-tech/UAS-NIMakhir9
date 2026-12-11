@@ -6,6 +6,25 @@ use App\Http\Controllers\KamarHotelController;
 use App\Http\Controllers\PesananKamarController;
 use Illuminate\Support\Facades\Route;
 
+// Fallback serve file lokal (jika upload jatuh ke public/uploads atau storage/app/public)
+Route::get('/uploads/{path}', function (string $path) {
+    $cleanPath = ltrim(str_replace('..', '', $path), '/');
+    $fullPath = public_path('uploads/' . $cleanPath);
+
+    abort_unless(is_file($fullPath), 404);
+
+    return response()->file($fullPath);
+})->where('path', '.*');
+
+Route::get('/storage/{path}', function (string $path) {
+    $cleanPath = ltrim(str_replace('..', '', $path), '/');
+    $fullPath = storage_path('app/public/' . $cleanPath);
+
+    abort_unless(is_file($fullPath), 404);
+
+    return response()->file($fullPath);
+})->where('path', '.*');
+
 // Halaman Publik Terpisah (Tanpa Login)
 Route::get('/', [KamarHotelController::class, 'beranda'])->name('home');
 Route::get('/kamar', [KamarHotelController::class, 'publicIndex'])->name('kamar.publik');

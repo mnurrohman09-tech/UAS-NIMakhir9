@@ -33,12 +33,38 @@
         <tbody>
             @foreach($kamars as $i => $kamar)
                 @php
-                    $imagePath = $kamar->gambar ? public_path('storage/' . $kamar->gambar) : null;
+                    $rawGambar = trim((string) ($kamar->gambar ?? ''));
                     $imageData = null;
 
-                    if ($imagePath && file_exists($imagePath)) {
-                        $ext = pathinfo($imagePath, PATHINFO_EXTENSION);
-                        $imageData = 'data:image/' . $ext . ';base64,' . base64_encode(file_get_contents($imagePath));
+                    if ($rawGambar !== '') {
+                        if (\Illuminate\Support\Str::startsWith($rawGambar, ['http://', 'https://'])) {
+                            try {
+                                $res = \Illuminate\Support\Facades\Http::timeout(5)->get($rawGambar);
+                                if ($res->successful() && $res->body() !== '') {
+                                    $ext = strtolower(pathinfo(parse_url($rawGambar, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION)) ?: 'jpg';
+                                    $mimeExt = $ext === 'jpg' ? 'jpeg' : $ext;
+                                    $imageData = 'data:image/' . $mimeExt . ';base64,' . base64_encode($res->body());
+                                }
+                            } catch (\Throwable $e) {
+                                $imageData = null;
+                            }
+                        } else {
+                            $cleanPath = ltrim($rawGambar, '/');
+                            $candidates = [
+                                public_path($cleanPath),
+                                public_path('storage/' . $cleanPath),
+                                storage_path('app/public/' . $cleanPath),
+                            ];
+
+                            foreach ($candidates as $candidate) {
+                                if (is_file($candidate)) {
+                                    $ext = strtolower(pathinfo($candidate, PATHINFO_EXTENSION)) ?: 'jpg';
+                                    $mimeExt = $ext === 'jpg' ? 'jpeg' : $ext;
+                                    $imageData = 'data:image/' . $mimeExt . ';base64,' . base64_encode(file_get_contents($candidate));
+                                    break;
+                                }
+                            }
+                        }
                     }
                 @endphp
                 <tr>
