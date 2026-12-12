@@ -10,7 +10,7 @@ class AuthController extends Controller
     public function showLoginForm()
     {
         if (Auth::check()) {
-            return redirect()->route('admin.kamar.index');
+            return redirect()->route('admin.dashboard');
         }
 
         return view('auth.login');
@@ -28,7 +28,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
-            return redirect()->route('admin.kamar.index')->with('success', 'Berhasil login ke panel admin.');
+            return redirect()->intended(route('admin.dashboard'))->with('success', 'Berhasil login ke panel admin.');
         }
 
         return back()->withErrors([
