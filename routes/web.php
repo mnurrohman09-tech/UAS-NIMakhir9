@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KamarHotelController;
 use App\Http\Controllers\PesananKamarController;
 use Illuminate\Support\Facades\Route;
@@ -41,9 +42,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 
 // Halaman Backend / Admin (Wajib Login)
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', function () {
-        return redirect()->route('admin.kamar.index');
-    })->name('dashboard');
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     // CRUD Data Kamar Hotel + Export PDF
     Route::get('/kamar/export-pdf', [KamarHotelController::class, 'exportPdf'])->name('kamar.pdf');
